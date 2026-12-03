@@ -19,7 +19,7 @@ from openpyxl.styles import Border, Side
 from openpyxl.utils import get_column_letter, column_index_from_string
 
 PADDING = 14          # ma'lumot qatoriga qo'shiladigan bo'sh joy (pt)
-GAP_HEIGHT = 30       # bloklar orasidagi bo'sh qator balandligi
+GAP_HEIGHT = 70       # bloklar orasidagi bo'sh qator balandligi
 MEDIUM = Side(style='medium', color='000000')
 THIN = Side(style='thin', color='000000')
 
