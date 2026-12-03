@@ -24,10 +24,14 @@ jobs:
         with:
           node-version: 22
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: Kerakli dasturlar
         run: |
-          pip install --quiet openpyxl pillow
-          npm install -g @anthropic-ai/claude-code
+          python -m pip install --quiet openpyxl pillow
+          python -c "import openpyxl; print('openpyxl', openpyxl.__version__)"          npm install -g @anthropic-ai/claude-code
           claude --version
 
       # Terminaldan nusxalanganda kalit ichiga qator uzilishi/bo'sh joy tushib qolishi mumkin — tozalaymiz
