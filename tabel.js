@@ -174,8 +174,12 @@ async function runJob(job) {
   fs.mkdirSync(workDir, { recursive: true });
   log(`Vazifa #${job.id}: ish papkasi ${workDir}`);
   try {
-    const base = latestBase();
-    if (!base) throw new Error(`asos papkasida Excel yo'q. Oxirgi "Табель_суб__орг-ций_*.xlsx" faylini shu papkaga qo'ying:\n${ASOS}`);
+    const asl = latestBase();
+    if (!asl) throw new Error(`asos papkasida Excel yo'q. Oxirgi "Табель_суб__орг-ций_*.xlsx" faylini shu papkaga qo'ying:\n${ASOS}`);
+    // Claude ish papkasidan tashqariga chiqmasligi uchun asos nusxasi shu yerga qo'yiladi
+    fs.mkdirSync(path.join(workDir, 'asos'), { recursive: true });
+    fs.copyFileSync(asl, path.join(workDir, 'asos', path.basename(asl)));
+    const base = `./asos/${path.basename(asl)}`;
 
     const got = await collect(workDir, day);
     log(`Yuklandi: ${got.images} ta rasm (${got.zips} ta ZIP ochildi), ${got.texts} ta matn`);
