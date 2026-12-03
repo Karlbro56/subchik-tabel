@@ -30,11 +30,21 @@ jobs:
           npm install -g @anthropic-ai/claude-code
           claude --version
 
+      # Terminaldan nusxalanganda kalit ichiga qator uzilishi/bo'sh joy tushib qolishi mumkin — tozalaymiz
+      - name: Claude kalitini tekshirish
+        env:
+          T: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          C=$(printf '%s' "$T" | tr -d '[:space:]')
+          echo "::add-mask::$C"
+          echo "Kalit uzunligi: ${#T} (tozalangan: ${#C})"
+          case "$C" in sk-ant-oat*) echo "Kalit shakli to'g'ri";; *) echo "DIQQAT: kalit sk-ant-oat bilan boshlanmaydi";; esac
+          echo "CLAUDE_CODE_OAUTH_TOKEN=$C" >> "$GITHUB_ENV"
+
       - name: Tabelni tayyorlash
         env:
           BOT_URL: https://saqlovchi-bot.karl-kutubxona.workers.dev
           TABEL_KEY: ${{ secrets.TABEL_KEY }}
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           DISABLE_AUTOUPDATER: '1'
           TZ: Asia/Tashkent
         # Loyiha ochiq (public): Excel va jurnallar GitHub'da saqlanmaydi, natija faqat botga ketadi
