@@ -31,7 +31,8 @@ jobs:
       - name: Kerakli dasturlar
         run: |
           python -m pip install --quiet openpyxl pillow
-          python -c "import openpyxl; print('openpyxl', openpyxl.__version__)"          npm install -g @anthropic-ai/claude-code
+          python -c "import openpyxl; print('openpyxl', openpyxl.__version__)"
+          npm install -g @anthropic-ai/claude-code
           claude --version
 
       # Terminaldan nusxalanganda kalit ichiga qator uzilishi/bo'sh joy tushib qolishi mumkin — tozalaymiz
@@ -53,3 +54,15 @@ jobs:
           TZ: Asia/Tashkent
         # Loyiha ochiq (public): Excel va jurnallar GitHub'da saqlanmaydi, natija faqat botga ketadi
         run: node tabel.js --once
+
+      # Tabel dasturi ishga tushmay qolsa ham bot jim qolmasin: navbatdagi vazifani xato bilan yopamiz
+      - name: Xato haqida botga xabar
+        if: failure()
+        env:
+          BOT_URL: https://saqlovchi-bot.karl-kutubxona.workers.dev
+          TABEL_KEY: ${{ secrets.TABEL_KEY }}
+        run: |
+          ID=$(curl -s -H "x-tabel-key: $TABEL_KEY" "$BOT_URL/tabel/poll" | python -c "import sys,json; j=json.load(sys.stdin).get('job'); print(j['id'] if j else '')")
+          if [ -n "$ID" ]; then
+            curl -s -H "x-tabel-key: $TABEL_KEY" -F "id=$ID" -F "ok=0" -F "text=❌ Onlayn serverda xato: kerakli dasturlar o'rnatilmadi. GitHub → Actions bo'limida batafsil ko'rinadi." "$BOT_URL/tabel/done"
+          fi
