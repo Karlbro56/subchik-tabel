@@ -57,7 +57,8 @@ async function download(fileId) {
   return Buffer.from(await res.arrayBuffer());
 }
 const progress = (id, text) => api('/tabel/progress', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, text }) }).catch((e) => log(`Botga xabar ketmadi: ${e.message}`));
-async function done(id, ok, text, filePath) {
+// extra: { details: [...], blobs: [{ key, path }] } — obyektlar bo'yicha izoh va ZIP ichidagi rasmlar
+async function done(id, ok, text, filePath, extra) {
   for (let i = 0; i < 5; i++) {
     try {
       const form = new FormData();
@@ -65,6 +66,10 @@ async function done(id, ok, text, filePath) {
       form.append('ok', ok ? '1' : '0');
       form.append('text', text);
       if (filePath) form.append('file', new Blob([fs.readFileSync(filePath)]), path.basename(filePath));
+      if (extra && extra.details) {
+        form.append('details', JSON.stringify(extra.details));
+        for (const b of extra.blobs || []) { try { form.append(b.key, new Blob([fs.readFileSync(b.path)]), path.basename(b.path)); } catch {} }
+      }
       await api('/tabel/done', { method: 'POST', body: form });
       return;
     } catch (e) { log(`Natijani yuborib bo'lmadi (${e.message}), qayta urinaman...`); await sleep(10000); }
@@ -99,25 +104,83 @@ async function collect(workDir, day) {
   fs.mkdirSync(imgDir, { recursive: true });
   const texts = [];
   const problems = [];
+  // Keyin "bu obyekt qaysi rasmdan olingan" deb so'ralganda asl rasmni topish uchun:
+  // fayl yo'li (rasmlar/...) -> Telegram file_id; yozma xabarlar vaqti bilan
+  const sources = { files: {}, texts: [] };
   let zips = 0, n = 0;
   for (const f of files) {
     const at = hhmm(f.ts);
-    if (f.text) texts.push(`[${at}] ${f.sender || ''}: ${f.text}`);
+    if (f.text) { texts.push(`[${at}] ${f.sender || ''}: ${f.text}`); sources.texts.push({ at, text: `[${at}] ${f.sender || ''}: ${f.text}` }); }
     if (!f.file_id) continue;
     n += 1;
     const base = `${p2(n)}_${at.replace(':', '')}`;
     if (f.size && f.size > 20 * 1024 * 1024) { problems.push(`${f.name || base} — 20 MB dan katta, bot yuklay olmaydi`); continue; }
     try {
       const bytes = await download(f.file_id);
-      if (f.kind === 'photo') { fs.writeFileSync(path.join(imgDir, `${base}.jpg`), bytes); continue; }
+      if (f.kind === 'photo') { fs.writeFileSync(path.join(imgDir, `${base}.jpg`), bytes); sources.files[`rasmlar/${base}.jpg`] = { id: f.file_id, photo: true }; continue; }
       const safe = (f.name || `${base}.bin`).replace(/[\\/:*?"<>|]/g, '_');
       const target = path.join(imgDir, `${base}_${safe}`);
       fs.writeFileSync(target, bytes);
       if (/\.zip$/i.test(safe)) { unzip(target, path.join(imgDir, `${base}_zip`)); fs.unlinkSync(target); zips += 1; }
+      else sources.files[`rasmlar/${base}_${safe}`] = { id: f.file_id, photo: false };
     } catch (e) { problems.push(`${f.name || base}: ${e.message}`); }
   }
   fs.writeFileSync(path.join(workDir, 'matnlar.txt'), texts.join('\n\n') || '(bugun matnli xabar yo\'q)', 'utf8');
-  return { zips, texts: texts.length, images: countImages(imgDir), problems };
+  return { zips, texts: texts.length, images: countImages(imgDir), problems, sources };
+}
+
+// natija.json dagi "obyektlar" -> bot uchun izohlar (hisobotdagi tartib bilan, 1, 2, 3 ...)
+const normName = (s) => String(s || '').replace(/^\s*Проект\s+/i, '').replace(/["«»'`]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+function buildDetails(workDir, objs, natija, sources) {
+  const list = Array.isArray(natija.obyektlar) ? natija.obyektlar : [];
+  const byName = new Map(list.map((o) => [normName(o.nom), o]));
+  const blobs = [];
+  const blobKey = new Map();
+  const details = objs.map(([nom, jami]) => {
+    const o = byName.get(normName(nom)) || list.find((x) => normName(x.nom).includes(normName(nom)) || normName(nom).includes(normName(x.nom))) || {};
+    const rasmlar = [];
+    const matnlar = [];
+    for (const m of Array.isArray(o.manbalar) ? o.manbalar : []) {
+      const s = String(m).trim();
+      const tm = s.match(/^matn\s*(\d{1,2}):?(\d{2})/i);
+      if (tm) {
+        const at = `${p2(tm[1])}:${tm[2]}`;
+        for (const t of sources.texts) if (t.at === at && !matnlar.includes(t.text)) matnlar.push(t.text);
+        continue;
+      }
+      const wd = workDir.replace(/\\/g, '/');
+      let rel = s.replace(/\\/g, '/');
+      if (rel.toLowerCase().startsWith(wd.toLowerCase())) rel = rel.slice(wd.length);
+      rel = rel.replace(/^\.\//, '').replace(/^\/+/, '');
+      if (!rel.startsWith('rasmlar/') && fs.existsSync(path.join(workDir, 'rasmlar', rel))) rel = `rasmlar/${rel}`;
+      const known = sources.files[rel];
+      if (known) { if (!rasmlar.includes(known.id)) rasmlar.push(known.id); continue; }
+      // ZIP ichidagi rasm: Telegram'da alohida fayli yo'q — rasmning o'zi botga yuboriladi
+      const abs = path.join(workDir, rel);
+      if (!abs.startsWith(workDir) || !/\.(jpe?g|png|webp)$/i.test(rel) || !fs.existsSync(abs)) continue;
+      if (!blobKey.has(rel)) {
+        const p = shrink(abs, workDir, blobs.length);
+        if (!p) continue;
+        blobKey.set(rel, `r${blobs.length}`);
+        blobs.push({ key: `r${blobs.length}`, path: p });
+      }
+      const k = `blob:${blobKey.get(rel)}`;
+      if (!rasmlar.includes(k)) rasmlar.push(k);
+    }
+    return { nom, jami, izoh: String(o.izoh || 'Claude bu obyekt uchun izoh yozmadi.'), rasmlar: rasmlar.slice(0, 10), matnlar: matnlar.slice(0, 5) };
+  });
+  return { details, blobs };
+}
+
+// Katta rasmni kichraytiradi (bot bazasiga 1.9 MB dan katta fayl sig'maydi)
+function shrink(abs, workDir, i) {
+  try {
+    if (fs.statSync(abs).size <= 1800000 && /\.jpe?g$/i.test(abs)) return abs;
+    const out = path.join(workDir, `_izoh_${i}.jpg`);
+    const code = `from PIL import Image, ImageOps; im = ImageOps.exif_transpose(Image.open(r'''${abs}''')).convert('RGB'); im.thumbnail((2000, 2000)); im.save(r'''${out}''', 'JPEG', quality=80)`;
+    const r = spawnSync(findPython(), ['-c', code], { encoding: 'utf8' });
+    return r.status === 0 && fs.existsSync(out) && fs.statSync(out).size <= 1900000 ? out : null;
+  } catch { return null; }
 }
 
 // ---------- Claude ----------
@@ -199,6 +262,10 @@ async function runJob(job) {
       '- recalc.py va LibreOffice bu kompyuterda yo\'q: formulalarni va chegaralarni openpyxl bilan skriptda tekshir; rasmga chizib tekshira olmaganingni hisobotda ayt.',
       '- "present_files" o\'rniga: ish tugagach ./natija.json faylini yoz: {"fayl": "<yangi xlsx nomi>", "hisobot": "<FAQAT juda muhim narsalar>"}.',
       '- HISOBOT QOIDASI (VAZIFA 7-bo\'limdan USTUN): obyektlar ro\'yxati va jamini dastur o\'zi yozadi, sen ularni YOZMA. "hisobot" ga faqat juda muhim narsalarni yoz: obyekt qo\'shildi yoki chiqib ketdi, rasm o\'qilmadi yoki buzuq, varaqdagi jami bilan farq bor, aniq xato. Har biri bitta qisqa qator, o\'zbekcha lotin, jami 600 belgidan oshmasin. Muhim narsa bo\'lmasa "hisobot": "" yoz. Tekshiruv tafsilotlari, birlashtirishlar, taxminlar, LibreOffice haqida YOZMA.',
+      '- natija.json ga "obyektlar" ham yoz — Excel dagi HAR BIR obyekt uchun bittadan: {"nom": "<Excel dagi obyekt nomi>", "manbalar": [...], "izoh": "..."}. Foydalanuvchi keyin botda obyekt raqamini yozsa, unga shu rasmlar va izoh yuboriladi.',
+      '  - "manbalar": shu obyekt sonlari olingan rasm fayllarining joriy papkaga nisbatan yo\'li, papkadagi nomi bilan aynan (masalan "rasmlar/09_0913.jpg", ZIP ichidagisi "rasmlar/03_0846_zip/IMG_1.jpg"); yozma xabardan olingan bo\'lsa "matn HH:MM" (matnlar.txt dagi vaqt). Bir nechta bo\'lishi mumkin.',
+      '  - "izoh": o\'zbekcha lotin, 800 belgigacha, odam tushunadigan qilib: qaysi varaq/xabar, varaqning qaysi ustuni yoki bo\'limidan olindi, har firma soni qayerdan keldi (masalan "AKBAYR STROY 23 = Акстрой 22 + комендант 1"), nimalar qo\'shildi, birlashtirildi yoki tashlab ketildi va nima uchun, varaqdagi jami bilan solishtirish.',
+      '  - Obyekt ro\'yxatdagi nomi bilan (masalan "Проект Camp сервис (Саракулька)") yozilsin.',
       '- Agar ishni umuman bajarib bo\'lmasa: {"fayl": null, "hisobot": "<sababi>"} yoz.',
       '',
       vazifa,
@@ -223,12 +290,16 @@ async function runJob(job) {
     const pz = spawnSync(`"${findPython()}" "${path.join(DIR, 'tozalash.py')}" "${xlsx}"`, { shell: true, encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
     log(`Pardoz: ${(pz.stdout || '').split('\n')[0].trim()} ${(pz.stderr || '').trim().slice(-500)}`);
     let royxat = '';
+    let extra = null;
     const jl = (pz.stdout || '').split('\n').find((l) => l.startsWith('JSON:'));
     if (jl) {
       try {
         const objs = JSON.parse(jl.slice(5));
         const jami = objs.reduce((s, o) => s + o[1], 0);
         royxat = objs.map((o, i) => `${i + 1}. ${o[0]} — ${o[1]}`).join('\n') + `\n\nИТОГО: ${jami}`;
+        // Har obyekt uchun manba rasmlari va izoh — botda raqam yozilganda ko'rsatiladi
+        try { extra = buildDetails(workDir, objs, natija, got.sources); log(`Izohlar: ${extra.details.length} obyekt, ${extra.blobs.length} ta ZIP rasm`); }
+        catch (e) { log(`Izohlarni tayyorlab bo'lmadi: ${e.message}`); }
       } catch {}
     }
     const muhim = String(natija.hisobot || '').trim();
@@ -240,7 +311,7 @@ async function runJob(job) {
     for (const f of fs.readdirSync(ASOS)) if (/\.xlsx$/i.test(f)) fs.renameSync(path.join(ASOS, f), path.join(arx, f));
     fs.copyFileSync(xlsx, path.join(ASOS, path.basename(xlsx)));
 
-    await done(job.id, true, xabar, xlsx);
+    await done(job.id, true, xabar, xlsx, extra);
     log(`Vazifa #${job.id} bajarildi: ${path.basename(xlsx)}`);
   } catch (e) {
     log(`Vazifa #${job.id} xato: ${e.message}`);
