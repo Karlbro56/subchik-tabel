@@ -167,7 +167,7 @@ function buildDetails(workDir, objs, natija, sources) {
       const k = `blob:${blobKey.get(rel)}`;
       if (!rasmlar.includes(k)) rasmlar.push(k);
     }
-    return { nom, jami, izoh: String(o.izoh || 'Claude bu obyekt uchun izoh yozmadi.'), rasmlar: rasmlar.slice(0, 10), matnlar: matnlar.slice(0, 5) };
+    return { nom, jami, izoh: String(o.izoh || 'Karl bu obyekt uchun izoh yozmadi.'), rasmlar: rasmlar.slice(0, 10), matnlar: matnlar.slice(0, 5) };
   });
   return { details, blobs };
 }
@@ -248,7 +248,7 @@ async function runJob(job) {
     log(`Yuklandi: ${got.images} ta rasm (${got.zips} ta ZIP ochildi), ${got.texts} ta matn`);
     const warn = got.problems.length ? `\n⚠️ Olinmagan fayllar:\n${got.problems.join('\n')}` : '';
     if (!got.images && !got.texts) throw new Error(`Bugun (${day.uz}) guruhdan rasm ham, yozma hisobot ham olinmadi.${warn}`);
-    await progress(job.id, `📥 Guruhdan olindi: ${got.images} ta rasm${got.zips ? ` (${got.zips} ta ZIP ichidan ham)` : ''}, ${got.texts} ta yozma xabar.${warn}\n🤖 Claude o'qishni boshladi...`);
+    await progress(job.id, `📥 Guruhdan olindi: ${got.images} ta rasm${got.zips ? ` (${got.zips} ta ZIP ichidan ham)` : ''}, ${got.texts} ta yozma xabar.${warn}\n🤖 Karl o'qishni boshladi...`);
 
     const vazifa = fs.readFileSync(VAZIFA, 'utf8');
     const prompt = [
@@ -278,8 +278,8 @@ async function runJob(job) {
 
     const natija = readJson(path.join(workDir, 'natija.json'), null);
     if (!natija) {
-      if (/not logged in|please run \/login/i.test(res.out)) throw new Error('Claude akkauntga kirmagan. Kompyuterda Claude login qilish kerak.');
-      throw new Error(`Claude natija bermadi (kod ${res.code}).\n\n${res.out.trim().slice(-1500)}`);
+      if (/not logged in|please run \/login/i.test(res.out)) throw new Error('Karl akkauntga kirmagan (Claude kaliti ishlamayapti). Kalitni yangilash kerak.');
+      throw new Error(`Karl natija bermadi (kod ${res.code}).\n\n${res.out.trim().slice(-1500)}`);
     }
     const xlsx = natija.fayl ? path.join(workDir, path.basename(String(natija.fayl))) : null;
     if (!xlsx || !fs.existsSync(xlsx)) {
