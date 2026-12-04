@@ -15,6 +15,7 @@ Men har kuni obyektlardagi qo'lda yozilgan ishchi varaqlarining rasmlarini ZIP q
 - Faqat субподряд (ёлланма) firmalar olinadi: "Суб бригады", "Субподряд", "Субчик", "Ёлланма" bo'limlari.
 - Discover o'z ishchilari (АУП, ИТР, Discover ishchilari, Camp servis xodimlari, Охрана va h.k.) kirmaydi.
 - Chef/Shef Catering va Akbayr oshxona/komendant sub firma sanaladi, kiritiladi.
+- SARAKULKA YOTOQXONASI ("Саракулька ётоқхонаси ... ишчи ходимлар сони" varag'i -> "Проект Camp сервис (Саракулька)"): bu obyekt emas, yotoqxona. Undan FAQAT "ИШ ОЛИБ БОРАЁТГАН ХОДИМЛАР СОНИ" ustunidagi sub firmalar olinadi (odatda komendant va oshpaz, masalan AKBAYR STROY 1, SHEF CATERING 1). "ОДАМ СОНИ" (yotoqxonada yashovchilar), "ДАМ ОЛАЁТГАН", "ДАМДА НОЧ ИШЛАЙДИГАН" va "СОҒЛИҒИ ЁМОНЛАШГАН" ustunlari OLINMAYDI — bu odamlar bugun ishlamayapti yoki o'z obyektida hisoblangan. "CAMP SERVIS" qatori Discover xodimi, kirmaydi.
 - Mashina egalari (avtovyshka, avtokran, ekskavator, katok, vodovoz, mini ekskavator, "Водител", "Куча/Техника", "Спец. техника", "Погрузка" va YaTT haydovchilar) bitta qator bo'lib "ЧАСТНЫЙ" ga qo'shiladi: ish turi "водитель обслужив.спец технику", sonlar yig'iladi.
 - Aniq nomi bo'lmagan yoki o'qib bo'lmaydigan firma/qator (masalan "Уборщиклар 5", "субчик, сувокчи 3", noaniq qo'lyozma nom) ham "ЧАСТНЫЙ" ga qo'shiladi. NOMA'LUM FIRMA yozma va bu haqda so'rama; faqat oxirida qaysi qatorlar ЧАСТНЫЙ ga qo'shilganini qisqa ayt.
 - Soni yozilmagan yoki "-" firma kiritilmaydi.
